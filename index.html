@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>As Aventuras de Helena no Espaço</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #05060f;
+    color: #fff;
+    font-family: 'VT323', monospace;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 8px;
+    gap: 8px;
+  }
+  .frame {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .top {
+    display: flex;
+    justify-content: space-around;
+    align-items: baseline;
+    padding: 0 6px;
+    font-size: 20px;
+    letter-spacing: 0.15em;
+  }
+  .logo { color: #6cf; letter-spacing: 0.25em; }
+  .stat { color: #fff; }
+  .stat span { color: #6cf; }
+  .canvas-wrap { position: relative; flex: 1; min-height: 0; }
+  canvas {
+    width: 100%;
+    height: 100%;
+    background: #05060f;
+    border: 2px solid #1a2a4a;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+    background: rgba(5,6,15,0.85);
+  }
+  .overlay.show { display: flex; }
+  .overlay h1 {
+    font-size: 26px;
+    letter-spacing: 0.06em;
+    color: #6cf;
+    font-weight: normal;
+    line-height: 1.1;
+    padding: 0 16px;
+  }
+  .overlay p { font-size: 17px; color: #aac; letter-spacing: 0.06em; line-height: 1.4; }
+  .overlay .blink { animation: blink 1s steps(2) infinite; color: #fff; font-size: 18px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .speed-select { display: flex; gap: 8px; margin-top: 2px; }
+  .speed-btn {
+    border: 2px solid #2a3a5a;
+    background: #0c1322;
+    color: #aac;
+    font-family: 'VT323', monospace;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .speed-btn.sel { background: #1a3a6a; color: #fff; border-color: #6cf; }
+
+  .controls {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 6px 0;
+    min-height: 96px;
+  }
+  .dpad { display: flex; gap: 12px; }
+  .pad-btn {
+    width: 64px;
+    height: 64px;
+    border: 2px solid #2a3a5a;
+    background: #0c1322;
+    color: #6cf;
+    font-family: 'VT323', monospace;
+    font-size: 28px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.05s;
+  }
+  .pad-btn:active, .pad-btn.active { background: #1a3a6a; color: #fff; border-color: #6cf; }
+  .fire-btn {
+    width: 88px;
+    height: 88px;
+    border: 2px solid #a33;
+    background: #2a0c0c;
+    color: #f66;
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    letter-spacing: 0.1em;
+    border-radius: 50%;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    line-height: 1;
+  }
+  .fire-btn:active, .fire-btn.active { background: #8a1a1a; color: #fff; border-color: #f66; }
+  .kbd-hint { font-size: 12px; color: #556; text-align: center; letter-spacing: 0.12em; padding: 2px 6px 0; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <div class="top">
+    <div class="stat">PONTOS <span id="score">0</span></div>
+    <div class="stat">VIDA <span id="lives">3</span></div>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="game"></canvas>
+    <div class="overlay show" id="overlay">
+      <h1 id="ov-title">As Aventuras de Helena no Espaço</h1>
+      <p id="ov-msg">Destrua os meteoros<br>antes que atinjam a nave</p>
+      <div class="speed-select" id="speed-select">
+        <button class="speed-btn sel" id="speed-normal">NORMAL</button>
+        <button class="speed-btn" id="speed-slow">LENTO</button>
+      </div>
+      <div class="blink">TOQUE OU PRESSIONE ESPAÇO</div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="dpad">
+    <button class="pad-btn" id="btn-left" aria-label="Esquerda">L</button>
+    <button class="pad-btn" id="btn-right" aria-label="Direita">R</button>
+  </div>
+  <button class="fire-btn" id="btn-fire" aria-label="Atirar">FIRE<br>X / Y</button>
+</div>
+<div class="kbd-hint">NO TECLADO &nbsp;·&nbsp; ← → MOVER &nbsp;·&nbsp; ESPAÇO ATIRAR</div>
+
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ov-title');
+  const ovMsg = document.getElementById('ov-msg');
+  const scoreEl = document.getElementById('score');
+  const livesEl = document.getElementById('lives');
+
+  let W = 400, H = 600;
+  function resize() {
+    const wrap = canvas.parentElement;
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    W = rect.width;
+    H = rect.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+
+  // estado
+  let ship, bullets, meteors, particles, stars;
+  let score, lives, running, gameOver, started;
+  let spawnTimer, spawnInterval, difficulty;
+  let input = { left: false, right: false, fire: false };
+  let fireCooldown = 0;
+  let speedFactor = 1; // 1 = normal, 0.55 = lento
+
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 60; i++) {
+      stars.push({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 2 + 0.5, v: Math.random() * 20 + 10 });
+    }
+  }
+
+  function reset() {
+    ship = { x: W/2, y: H - 50, w: 30, h: 30, speed: 320 };
+    bullets = [];
+    meteors = [];
+    particles = [];
+    score = 0;
+    lives = 3;
+    running = false;
+    gameOver = false;
+    started = false;
+    spawnTimer = 0;
+    spawnInterval = 1.1;
+    difficulty = 0;
+    fireCooldown = 0;
+    initStars();
+    updateHUD();
+    showOverlay('As Aventuras de Helena no Espaço', 'Destrua os meteoros<br>antes que atinjam a nave');
+    draw();
+  }
+
+  function start() {
+    if (started && !gameOver) return;
+    if (gameOver) { reset(); }
+    started = true;
+    running = true;
+    gameOver = false;
+    hideOverlay();
+    initAudio();
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = score;
+    livesEl.textContent = lives;
+  }
+
+  function showOverlay(title, msg) {
+    ovTitle.textContent = title;
+    ovMsg.innerHTML = msg;
+    overlay.classList.add('show');
+    document.getElementById('speed-select').style.display = 'flex';
+  }
+  function hideOverlay() {
+    overlay.classList.remove('show');
+    document.getElementById('speed-select').style.display = 'none';
+  }
+
+  // áudio
+  let actx;
+  function initAudio() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  }
+  function sfx(freq, dur, type = 'square', vol = 0.05) {
+    if (!actx) return;
+    try {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = vol;
+      o.connect(g); g.connect(actx.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.stop(actx.currentTime + dur);
+    } catch(e){}
+  }
+
+  // som com varredura de frequência (de f1 a f2) — bom pra laser e explosão
+  function sweep(f1, f2, dur, type = 'square', vol = 0.06) {
+    if (!actx) return;
+    try {
+      const now = actx.currentTime;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f1, now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(now); o.stop(now + dur);
+    } catch(e){}
+  }
+
+  // ruído branco filtrado — bom pra explosões "ásperas"
+  function noiseBurst(dur, vol = 0.08, freq = 1200) {
+    if (!actx) return;
+    try {
+      const now = actx.currentTime;
+      const len = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, len, actx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i/len);
+      const src = actx.createBufferSource(); src.buffer = buf;
+      const filt = actx.createBiquadFilter(); filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(freq, now);
+      filt.frequency.exponentialRampToValueAtTime(200, now + dur);
+      const g = actx.createGain(); g.gain.value = vol;
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filt); filt.connect(g); g.connect(actx.destination);
+      src.start(now); src.stop(now + dur);
+    } catch(e){}
+  }
+
+  function spawnMeteor() {
+    const size = Math.random() * 22 + 18;
+    meteors.push({
+      x: Math.random() * (W - size) + size/2,
+      y: -size,
+      r: size/2,
+      vy: (60 + Math.random() * 50 + difficulty * 12) * speedFactor,
+      vx: (Math.random() - 0.5) * 40 * speedFactor,
+      rot: Math.random() * Math.PI,
+      vrot: (Math.random() - 0.5) * 2,
+      hp: size > 30 ? 2 : 1,
+    });
+  }
+
+  function fire() {
+    if (fireCooldown > 0) return;
+    bullets.push({ x: ship.x, y: ship.y - ship.h/2, vy: -520 });
+    fireCooldown = 0.22;
+    sweep(1200, 320, 0.12, 'square', 0.05); // laser "pew"
+  }
+
+  function explode(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 120 + 40;
+      particles.push({ x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, life: 0.5, color });
+    }
+  }
+
+  function update(dt) {
+    // estrelas sempre se movem (parallax de fundo)
+    for (const s of stars) {
+      s.y += s.v * dt;
+      if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+    }
+    if (!running) return;
+
+    difficulty += dt * 0.15 * speedFactor;
+
+    // nave
+    if (input.left) ship.x -= ship.speed * dt;
+    if (input.right) ship.x += ship.speed * dt;
+    ship.x = Math.max(ship.w/2, Math.min(W - ship.w/2, ship.x));
+
+    // tiro
+    fireCooldown -= dt;
+    if (input.fire) fire();
+
+    // balas
+    for (const b of bullets) b.y += b.vy * dt;
+    bullets = bullets.filter(b => b.y > -20);
+
+    // spawn
+    spawnTimer += dt;
+    const interval = Math.max(0.35, spawnInterval - difficulty * 0.05) / speedFactor;
+    if (spawnTimer >= interval) { spawnTimer = 0; spawnMeteor(); }
+
+    // meteoros
+    for (const m of meteors) {
+      m.y += m.vy * dt;
+      m.x += m.vx * dt;
+      m.rot += m.vrot * dt;
+      if (m.x < m.r || m.x > W - m.r) m.vx *= -1;
+    }
+
+    // colisão bala x meteoro
+    for (const m of meteors) {
+      for (const b of bullets) {
+        if (b.dead) continue;
+        const dx = b.x - m.x, dy = b.y - m.y;
+        if (dx*dx + dy*dy < m.r*m.r) {
+          b.dead = true;
+          m.hp--;
+          if (m.hp <= 0) {
+            m.dead = true;
+            score += 10;
+            explode(m.x, m.y, '#fa6');
+            noiseBurst(0.25, 0.09, 1600);   // explosão do meteoro
+            sweep(200, 60, 0.25, 'sawtooth', 0.05);
+          } else {
+            sfx(300, 0.05, 'square', 0.03);
+          }
+        }
+      }
+    }
+    bullets = bullets.filter(b => !b.dead);
+
+    // meteoro atinge nave ou passa
+    for (const m of meteors) {
+      if (m.dead) continue;
+      const dx = m.x - ship.x, dy = m.y - ship.y;
+      if (Math.abs(dx) < m.r + ship.w/2 - 4 && Math.abs(dy) < m.r + ship.h/2 - 4) {
+        m.dead = true;
+        loseLife();
+        explode(ship.x, ship.y, '#6cf');
+      } else if (m.y - m.r > H) {
+        m.dead = true; // passou batido, sem penalidade
+      }
+    }
+    meteors = meteors.filter(m => !m.dead);
+    updateHUD();
+
+    // partículas
+    for (const p of particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    }
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  function loseLife() {
+    lives--;
+    noiseBurst(0.5, 0.12, 2200);            // explosão da nave (áspera)
+    sweep(160, 30, 0.55, 'sawtooth', 0.08); // queda grave dramática
+    updateHUD();
+    if (lives <= 0) {
+      running = false;
+      gameOver = true;
+      showOverlay('GAME OVER', `Pontuação final: ${score}`);
+    }
+  }
+
+  function drawShip() {
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.fillStyle = '#6cf';
+    ctx.beginPath();
+    ctx.moveTo(0, -ship.h/2);
+    ctx.lineTo(ship.w/2, ship.h/2);
+    ctx.lineTo(ship.w/4, ship.h/3);
+    ctx.lineTo(-ship.w/4, ship.h/3);
+    ctx.lineTo(-ship.w/2, ship.h/2);
+    ctx.closePath();
+    ctx.fill();
+    // chama do motor
+    if (running) {
+      ctx.fillStyle = Math.random() > 0.5 ? '#f93' : '#fc6';
+      ctx.beginPath();
+      ctx.moveTo(-ship.w/5, ship.h/3);
+      ctx.lineTo(0, ship.h/2 + 8 + Math.random()*6);
+      ctx.lineTo(ship.w/5, ship.h/3);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMeteor(m) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.rot);
+    ctx.fillStyle = m.hp > 1 ? '#b86' : '#977';
+    ctx.strokeStyle = '#544';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const sides = 7;
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
+      const rr = m.r * (0.78 + (i % 2) * 0.22);
+      const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#05060f';
+    ctx.fillRect(0, 0, W, H);
+
+    // estrelas
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(180,200,255,${0.4 + s.s/3})`;
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+
+    // partículas
+    for (const p of particles) {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life * 2);
+      ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+
+    // balas
+    ctx.fillStyle = '#ff5';
+    for (const b of bullets) ctx.fillRect(b.x - 2, b.y - 8, 4, 12);
+
+    // meteoros
+    for (const m of meteors) drawMeteor(m);
+
+    // nave
+    if (!gameOver || !started) drawShip();
+  }
+
+  let last = 0;
+  function loop(t) {
+    if (!last) last = t;
+    const dt = Math.min((t - last) / 1000, 0.033);
+    last = t;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // --- controles touch ---
+  function bindHold(el, key) {
+    const on = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); if (!started || gameOver) start(); };
+    const off = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('pointercancel', off);
+  }
+  bindHold(document.getElementById('btn-left'), 'left');
+  bindHold(document.getElementById('btn-right'), 'right');
+  bindHold(document.getElementById('btn-fire'), 'fire');
+
+  // --- botões de velocidade ---
+  const speedNormal = document.getElementById('speed-normal');
+  const speedSlow = document.getElementById('speed-slow');
+  function pickSpeed(factor, btn) {
+    speedFactor = factor;
+    speedNormal.classList.toggle('sel', btn === speedNormal);
+    speedSlow.classList.toggle('sel', btn === speedSlow);
+  }
+  speedNormal.addEventListener('pointerdown', (e) => { e.stopPropagation(); pickSpeed(1, speedNormal); });
+  speedSlow.addEventListener('pointerdown', (e) => { e.stopPropagation(); pickSpeed(0.55, speedSlow); });
+
+  // toque na tela inicia
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!started || gameOver) start();
+  });
+
+  // --- teclado ---
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'ArrowLeft') input.left = true;
+    if (e.code === 'ArrowRight') input.right = true;
+    if (e.code === 'Space') { input.fire = true; if (!started || gameOver) start(); e.preventDefault(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft') input.left = false;
+    if (e.code === 'ArrowRight') input.right = false;
+    if (e.code === 'Space') input.fire = false;
+  });
+
+  resize();
+  reset();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
